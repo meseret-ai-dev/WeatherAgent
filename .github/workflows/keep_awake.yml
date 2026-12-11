@@ -6,7 +6,33 @@ on:
     - cron: '0 */4 * * *'
   workflow_dispatch: # Allows manual trigger from GitHub Actions tab
 
+permissions:
+  contents: write # needed for the heartbeat commit
+
 jobs:
+  heartbeat:
+    # GitHub disables scheduled workflows after 60 days without repo activity.
+    # Push a tiny commit when the last one is older than 30 days to prevent that.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit heartbeat if repo is idle
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $(( (now - last) / 86400 )) -ge 30 ]; then
+            mkdir -p .github
+            date -u +%Y-%m-%dT%H:%M:%SZ > .github/heartbeat
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add .github/heartbeat
+            git commit -m "chore: keep-alive heartbeat [skip ci]"
+            git push
+          else
+            echo "Last commit is recent; no heartbeat needed."
+          fi
+
+
   keep_awake:
     runs-on: ubuntu-latest
     steps:
